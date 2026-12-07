@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from django.http import HttpResponseRedirect, HttpResponse
+from django.http import HttpResponseRedirect
 # <HINT> Import any new Models here
 from .models import Course, Enrollment, Question, Choice, Submission
 from django.contrib.auth.models import User
@@ -111,9 +111,20 @@ def enroll(request, course_id):
          # Add each selected choice object to the submission object
          # Redirect to show_exam_result with the submission id
 def submit(request, course_id):
-    # Temporary stub so the course page and URL route work.
-    # The real implementation comes in the next lab.
-    return HttpResponse("Submit not implemented yet")
+    course = get_object_or_404(Course, pk=course_id)
+    user = request.user
+    try:
+        enrollment = Enrollment.objects.get(user=user, course=course)
+    except Enrollment.DoesNotExist:
+        # The learner submitted without enrolling first, so enroll them now
+        enrollment = Enrollment.objects.create(user=user, course=course, mode='honor')
+        course.total_enrollment += 1
+        course.save()
+    submission = Submission.objects.create(enrollment=enrollment)
+    choices = extract_answers(request)
+    submission.choices.set(choices)
+    submission_id = submission.id
+    return HttpResponseRedirect(reverse(viewname='onlinecourse:exam_result', args=(course_id, submission_id,)))
 
 
 # An example method to collect the selected choices from the exam form from the request object
@@ -133,4 +144,37 @@ def extract_answers(request):
         # Get the selected choice ids from the submission record
         # For each selected choice, check if it is a correct answer or not
         # Calculate the total score
-#def show_exam_result(request, course_id, submission_id):
+def show_exam_result(request, course_id, submission_id):
+    context = {}
+    course = get_object_or_404(Course, pk=course_id)
+    submission = Submission.objects.get(id=submission_id)
+    choices = submission.choices.all()
+
+    total_score = 0
+    max_score = 0
+    questions = course.question_set.all()  # Assuming course has related questions
+    results = []
+
+    for question in questions:
+        correct_choices = question.choice_set.filter(is_correct=True)  # Get all correct choices for the question
+        selected_choices = choices.filter(question=question)  # Get the user's selected choices for the question
+
+        max_score += question.grade
+        # Check if the selected choices are the same as the correct choices
+        is_right = set(correct_choices) == set(selected_choices)
+        if is_right:
+            total_score += question.grade  # Add the question's grade only if all correct answers are selected
+        results.append({'question': question, 'is_right': is_right})
+
+    percent = round(total_score * 100 / max_score) if max_score else 0
+
+    context['course'] = course
+    context['grade'] = total_score
+    context['choices'] = choices
+    context['selected_ids'] = [c.id for c in choices]
+    context['max_score'] = max_score
+    context['percent'] = percent
+    context['passed'] = percent >= 80
+    context['results'] = results
+
+    return render(request, 'onlinecourse/exam_result_bootstrap.html', context)

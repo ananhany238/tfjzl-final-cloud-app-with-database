@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <meta charset="UTF-8">
+    <title>Exam Result</title>
+</head>
+
+<body>
+    <nav class="navbar navbar-light bg-light">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{% url 'onlinecourse:index' %}">Home</a>
+            <span>
+                {% if user.is_authenticated %}
+                <a class="btn btn-link" href="#">{{ user.first_name }}({{ user.username }})</a>
+                <a class="btn btn-link" href="{% url 'onlinecourse:logout' %}">Logout</a>
+                {% endif %}
+            </span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <h2>{{ course.name }}: Exam Result</h2>
+
+        {% if passed %}
+        <div class="alert alert-success">
+            <b>Congratulations, {{ user.first_name|default:user.username }}!</b> You passed the exam.
+        </div>
+        {% else %}
+        <div class="alert alert-danger">
+            <b>Failed.</b> Sorry, {{ user.first_name|default:user.username }}. You did not pass the exam.
+        </div>
+        <a class="btn btn-link" href="{% url 'onlinecourse:course_details' course.id %}">Re-test</a>
+        {% endif %}
+
+        <div class="alert alert-info">
+            <b>Total score: {{ grade }} / {{ max_score }} ({{ percent }}%)</b>
+        </div>
+
+        <h5>Exam results</h5>
+        {% for item in results %}
+        <div class="card mt-1">
+            <div class="card-header">
+                <h5>
+                    {{ item.question.content }}
+                    {% if item.is_right %}
+                    <span class="badge badge-success">Correct</span>
+                    {% else %}
+                    <span class="badge badge-danger">Wrong</span>
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for choice in item.question.choice_set.all %}
+                <div>
+                    {% if choice.is_correct and choice.id in selected_ids %}
+                    <span class="text-success">&#10004; {{ choice.content }} (correct answer, you selected it)</span>
+                    {% elif choice.is_correct %}
+                    <span class="text-warning">&#9679; {{ choice.content }} (correct answer, you missed it)</span>
+                    {% elif choice.id in selected_ids %}
+                    <span class="text-danger">&#10008; {{ choice.content }} (you selected it, but it is wrong)</span>
+                    {% else %}
+                    <span class="text-muted">&#9675; {{ choice.content }}</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</body>
+</html>
